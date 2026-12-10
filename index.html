@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c72">
+  <title>Pargatee AI</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand-mark">P</div>
+    <div><h1>Pargatee AI</h1><p>आपका अपना हिंदी AI सहायक</p></div>
+    <button id="installBtn" class="install" hidden>इंस्टॉल</button>
+  </header>
+  <main>
+    <section class="welcome">
+      <h2>नमस्ते! 👋</h2>
+      <p>मैं Pargatee AI हूँ। आप मुझसे कोई सवाल पूछ सकते हैं।</p>
+    </section>
+    <section id="chat" class="chat" aria-live="polite">
+      <div class="bubble bot">नमस्ते! आज मैं आपकी क्या मदद करूँ?</div>
+    </section>
+    <form id="chatForm">
+      <input id="question" autocomplete="off" placeholder="अपना सवाल लिखें..." required>
+      <button type="submit">भेजें</button>
+    </form>
+    <p class="note">यह शुरुआती ऐप है। अभी जवाब सीमित जानकारी से मिलते हैं; आपका Colab मॉडल इससे अभी जुड़ा नहीं है।</p>
+  </main>
+  <footer>© Pargatee AI</footer>
+  <script src="app.js"></script>
+</body>
+</html>
