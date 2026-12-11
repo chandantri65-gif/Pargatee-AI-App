@@ -8,15 +8,12 @@ const SESSION_KEY = 'pargatee_ai_session_v1';
 
 function getSessionId() {
   let id = localStorage.getItem(SESSION_KEY);
-
   if (!id) {
     id = crypto.randomUUID
       ? crypto.randomUUID()
       : 'session_' + Date.now() + Math.random().toString(36).slice(2);
-
     localStorage.setItem(SESSION_KEY, id);
   }
-
   return id;
 }
 
@@ -31,46 +28,15 @@ function addBubble(text, who) {
   return div;
 }
 
-async function loadHistory() {
-  try {
-    const response = await fetch(
-      API_URL + '?action=history&sessionId=' + encodeURIComponent(sessionId)
-    );
-
-    if (!response.ok) return;
-
-    const data = await response.json();
-
-    if (Array.isArray(data.messages)) {
-      data.messages.forEach((item) => {
-        addBubble(
-          item.content,
-          item.role === 'user' ? 'user' : 'bot'
-        );
-      });
-    }
-  } catch (error) {
-    console.error('History Error:', error);
-  }
-}
-
-const historyReady = loadHistory();
-
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  await historyReady;
-
   const question = input.value.trim();
   if (!question) return;
 
   addBubble(question, 'user');
   input.value = '';
 
-  const loadingBubble = addBubble(
-    'Pargatee AI जवाब तैयार कर रहा है...',
-    'bot'
-  );
-
+  const loadingBubble = addBubble('Pargatee AI जवाब तैयार कर रहा है...', 'bot');
   const sendButton = form.querySelector('button[type="submit"]');
   if (sendButton) sendButton.disabled = true;
 
@@ -91,24 +57,23 @@ form.addEventListener('submit', async (event) => {
     try {
       data = JSON.parse(rawText);
     } catch {
-      throw new Error(`अमान्य सर्वर रिस्पॉन्स (${response.status}): ${rawText.slice(0, 120)}`);
+      throw new Error(`Invalid JSON (${response.status}): ${rawText.slice(0, 120)}`);
     }
 
     if (!response.ok) {
-      throw new Error(data.error || `सर्वर त्रुटि (${response.status})`);
+      throw new Error(data.error || `Server error (${response.status})`);
     }
 
     const aiText = data.answer || data.reply || data.response || data.text || '';
     if (!aiText) {
-      throw new Error('AI से खाली जवाब मिला।');
+      throw new Error('Empty response from AI');
     }
 
     loadingBubble.textContent = aiText;
   } catch (error) {
     console.error('Pargatee AI Error:', error);
-
     loadingBubble.textContent =
-      `माफ कीजिए, अभी AI से संपर्क नहीं हो पा रहा है। (कारण: ${error?.message || 'अज्ञात त्रुटि'})`;
+      `माफ कीजिए, अभी AI से संपर्क नहीं हो पा रहा है। (कारण: ${error?.message || 'Unknown error'})`;
   } finally {
     if (sendButton) sendButton.disabled = false;
     input.focus();
@@ -120,7 +85,6 @@ let deferredPrompt;
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredPrompt = event;
-
   if (installBtn) {
     installBtn.style.display = 'block';
   }
@@ -129,7 +93,6 @@ window.addEventListener('beforeinstallprompt', (event) => {
 if (installBtn) {
   installBtn.addEventListener('click', async () => {
     if (!deferredPrompt) return;
-
     deferredPrompt.prompt();
     await deferredPrompt.userChoice;
     deferredPrompt = null;
@@ -138,9 +101,8 @@ if (installBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .catch((error) => {
-        console.error('Service Worker Error:', error);
-      });
+    navigator.serviceWorker.register('./sw.js').catch((error) => {
+      console.error('Service Worker Error:', error);
+    });
   });
 }
