@@ -24,7 +24,7 @@ form.addEventListener('submit', async (event) => {
   addBubble(question, 'user');
   input.value = '';
 
-  const reply = addBubble('जवाब तैयार हो रहा है...', 'bot');
+  const loading = addBubble('जवाब तैयार हो रहा है...', 'bot');
 
   try {
     const response = await fetch(API_URL, {
@@ -32,10 +32,7 @@ form.addEventListener('submit', async (event) => {
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        message: question,
-        question: question
-      })
+      body: JSON.stringify({ message: question })
     });
 
     const data = await response.json();
@@ -44,15 +41,13 @@ form.addEventListener('submit', async (event) => {
       throw new Error(data.error || 'सर्वर से जवाब नहीं मिला।');
     }
 
-    reply.textContent =
-      data.answer ||
-      data.response ||
-      data.text ||
-      'AI से खाली जवाब मिला।';
+    loading.textContent =
+      data.answer || data.response || data.text ||
+      'अभी जवाब नहीं मिला।';
 
   } catch (error) {
-    reply.textContent =
-      'माफ कीजिए, अभी AI से जवाब नहीं मिल पाया। कृपया थोड़ी देर बाद कोशिश करें।';
+    loading.textContent =
+      'माफ कीजिए, अभी AI से संपर्क नहीं हो पाया। कृपया दोबारा कोशिश करें।';
     console.error(error);
   }
 });
@@ -80,7 +75,6 @@ if (installBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .catch(error => console.error('Service Worker error:', error));
+    navigator.serviceWorker.register('./sw.js').catch(console.error);
   });
 }
