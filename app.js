@@ -1,4 +1,3 @@
-
 const chat = document.getElementById('chat');
 const form = document.getElementById('chatForm');
 const input = document.getElementById('question');
@@ -35,7 +34,7 @@ function addBubble(text, who) {
 async function loadHistory() {
   try {
     const response = await fetch(
-      API_URL + 'history?sessionId=' + encodeURIComponent(sessionId)
+      API_URL + '?action=history&sessionId=' + encodeURIComponent(sessionId)
     );
 
     if (!response.ok) return;
@@ -43,7 +42,7 @@ async function loadHistory() {
     const data = await response.json();
 
     if (Array.isArray(data.messages)) {
-      data.messages.forEach(item => {
+      data.messages.forEach((item) => {
         addBubble(
           item.content,
           item.role === 'user' ? 'user' : 'bot'
@@ -87,24 +86,29 @@ form.addEventListener('submit', async (event) => {
       })
     });
 
-    const data = await response.json();
+    const rawText = await response.text();
+    let data = {};
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new Error(`अमान्य सर्वर रिस्पॉन्स (${response.status}): ${rawText.slice(0, 120)}`);
+    }
 
     if (!response.ok) {
-      throw new Error(data.error || 'सर्वर से जवाब नहीं मिला।');
+      throw new Error(data.error || `सर्वर त्रुटि (${response.status})`);
     }
 
-    if (!data.answer) {
-      throw new Error('AI से जवाब नहीं मिला।');
+    const aiText = data.answer || data.reply || data.response || data.text || '';
+    if (!aiText) {
+      throw new Error('AI से खाली जवाब मिला।');
     }
 
-    loadingBubble.textContent = data.answer;
-
+    loadingBubble.textContent = aiText;
   } catch (error) {
     console.error('Pargatee AI Error:', error);
 
     loadingBubble.textContent =
-      'माफ कीजिए, अभी AI से संपर्क नहीं हो पा रहा है। कृपया थोड़ी देर बाद कोशिश करें।';
-
+      `माफ कीजिए, अभी AI से संपर्क नहीं हो पा रहा है। (कारण: ${error?.message || 'अज्ञात त्रुटि'})`;
   } finally {
     if (sendButton) sendButton.disabled = false;
     input.focus();
@@ -135,7 +139,7 @@ if (installBtn) {
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
-      .catch(error => {
+      .catch((error) => {
         console.error('Service Worker Error:', error);
       });
   });
