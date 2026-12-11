@@ -4,7 +4,8 @@ const form = document.getElementById('chatForm');
 const input = document.getElementById('question');
 const installBtn = document.getElementById('installBtn');
 
-const API_URL = 'https://pargatee-ai-api.chandantri65.workers.dev/';
+const API_URL =
+  'https://pargatee-ai-api.chandantri65.workers.dev/';
 
 function addBubble(text, who) {
   const div = document.createElement('div');
@@ -19,12 +20,16 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   const question = input.value.trim();
+
   if (!question) return;
 
   addBubble(question, 'user');
   input.value = '';
 
-  const loading = addBubble('जवाब तैयार हो रहा है...', 'bot');
+  const loadingBubble = addBubble(
+    'Pargatee AI जवाब तैयार कर रहा है...',
+    'bot'
+  );
 
   try {
     const response = await fetch(API_URL, {
@@ -32,23 +37,30 @@ form.addEventListener('submit', async (event) => {
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ message: question })
+      body: JSON.stringify({
+        message: question
+      })
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || 'सर्वर से जवाब नहीं मिला।');
+      throw new Error(
+        data.error || 'सर्वर से जवाब नहीं मिला।'
+      );
     }
 
-    loading.textContent =
-      data.answer || data.response || data.text ||
-      'अभी जवाब नहीं मिला।';
+    if (!data.answer) {
+      throw new Error('AI से जवाब नहीं मिला।');
+    }
+
+    loadingBubble.textContent = data.answer;
 
   } catch (error) {
-    loading.textContent =
-      'माफ कीजिए, अभी AI से संपर्क नहीं हो पाया। कृपया दोबारा कोशिश करें।';
-    console.error(error);
+    console.error('Pargatee AI Error:', error);
+
+    loadingBubble.textContent =
+      'माफ कीजिए, अभी AI से संपर्क नहीं हो पा रहा है। कृपया थोड़ी देर बाद कोशिश करें।';
   }
 });
 
@@ -75,6 +87,9 @@ if (installBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(console.error);
+    navigator.serviceWorker.register('./sw.js')
+      .catch((error) => {
+        console.error('Service Worker Error:', error);
+      });
   });
 }
