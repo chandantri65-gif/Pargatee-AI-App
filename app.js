@@ -19,10 +19,25 @@ function getSessionId() {
 
 const sessionId = getSessionId();
 
+function formatCleanText(rawText) {
+  const escaped = String(rawText || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/\n/g, '<br>');
+}
+
 function addBubble(text, who) {
   const div = document.createElement('div');
   div.className = `bubble ${who}`;
-  div.textContent = text;
+  if (who === 'bot') {
+    div.innerHTML = formatCleanText(text);
+  } else {
+    div.textContent = text;
+  }
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
   return div;
@@ -44,7 +59,8 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'X-Client-App': 'Pargatee-AI-Web'
       },
       body: JSON.stringify({
         message: question,
@@ -57,23 +73,23 @@ form.addEventListener('submit', async (event) => {
     try {
       data = JSON.parse(rawText);
     } catch {
-      throw new Error(`Invalid JSON (${response.status}): ${rawText.slice(0, 120)}`);
+      throw new Error(`HTTP ${response.status} | ${rawText.slice(0, 120)}`);
     }
 
     if (!response.ok) {
-      throw new Error(data.error || `Server error (${response.status})`);
+      throw new Error(`HTTP ${response.status} | ${data.error || 'Server error'}`);
     }
 
     const aiText = data.answer || data.reply || data.response || data.text || '';
     if (!aiText) {
-      throw new Error('Empty response from AI');
+      throw new Error('Empty AI reply');
     }
 
-    loadingBubble.textContent = aiText;
+    loadingBubble.innerHTML = formatCleanText(aiText);
   } catch (error) {
     console.error('Pargatee AI Error:', error);
     loadingBubble.textContent =
-      `माफ कीजिए, अभी AI से संपर्क नहीं हो पा रहा है। (कारण: ${error?.message || 'Unknown error'})`;
+      `माफ कीजिए, अभी AI से संपर्क नहीं हो पा रहा है। (${error?.message || 'Error'})`;
   } finally {
     if (sendButton) sendButton.disabled = false;
     input.focus();
@@ -100,9 +116,14 @@ if (installBtn) {
 }
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((error) => {
-      console.error('Service Worker Error:', error);
-    });
+  window.addEventListener('load', async () => {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const reg of regs) {
+        await reg.unregister();
+      }
+    } catch (err) {
+      console.error('SW Unregister Error:', err);
+    }
   });
 }
