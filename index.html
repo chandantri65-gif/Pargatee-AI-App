@@ -24,12 +24,28 @@
       <p>मैं Pargatee AI हूँ। आप मुझसे कोई सवाल पूछ सकते हैं।</p>
     </section>
 
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0;">
+      <button type="button" class="quick-btn" data-q="आज का एक प्रेरक विचार हिंदी में बताइए।" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f3d73; font-size: 12px; cursor: pointer;">💡 आज का विचार</button>
+      <button type="button" class="quick-btn" data-q="ऑनलाइन ठगी से बचने के 5 आसान उपाय हिंदी में बताइए।" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f3d73; font-size: 12px; cursor: pointer;">🛡️ सुरक्षा टिप्स</button>
+      <button type="button" class="quick-btn" data-q="मुझे हिंदी में 3 उपयोगी सवाल सुझाएँ जो मैं आपसे पूछ सकूँ।" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f3d73; font-size: 12px; cursor: pointer;">✨ सवाल सुझाव</button>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 6px 0 8px;">
+      <button id="stopSpeakBtn" type="button" style="display: none; padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: #0f3d73; font-size: 12px; cursor: pointer;">⏹️ बोलना रोकें</button>
+      <button id="saveMemBtn" type="button" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f3d73; font-size: 12px; cursor: pointer;">💾 याद रखें</button>
+      <button id="clearMemBtn" type="button" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f3d73; font-size: 12px; cursor: pointer;">🧠 याददाश्त मिटाएँ</button>
+      <button id="clearChatBtn" type="button" style="padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f3d73; font-size: 12px; cursor: pointer;">🗑️ चैट मिटाएँ</button>
+    </div>
+
+    <div id="memoryStatus" style="display: none; margin-bottom: 8px; padding: 6px 10px; border-radius: 6px; background: #eff6ff; color: #0f3d73; font-size: 12px;"></div>
+
     <section id="chat" class="chat" aria-live="polite">
       <div class="bubble bot">नमस्ते! आज मैं आपकी क्या मदद करूँ?</div>
     </section>
 
-    <form id="chatForm">
-      <input id="question" type="text" autocomplete="off" placeholder="अपना सवाल लिखें..." required>
+    <form id="chatForm" style="display: flex; gap: 8px; align-items: center;">
+      <input id="question" type="text" autocomplete="off" placeholder="अपना सवाल लिखें या बोलें..." required style="flex: 1;">
+      <button id="micBtn" type="button" title="बोलकर पूछें" style="padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #0f3d73; cursor: pointer;">🎤</button>
       <button type="submit">भेजें</button>
     </form>
 
