@@ -6,7 +6,7 @@ const MEMORY_KEY = "pargatee_ai_memory_v1";
 const chatEl = document.getElementById("chat");
 const formEl = document.getElementById("chatForm");
 const inputEl = document.getElementById("question");
-const submitBtn = formEl.querySelector('button[type="submit"]');
+const submitBtn = formEl ? formEl.querySelector('button[type="submit"]') : null;
 const micBtn = document.getElementById("micBtn");
 const clearChatBtn = document.getElementById("clearChatBtn");
 const saveMemBtn = document.getElementById("saveMemBtn");
@@ -43,7 +43,6 @@ function formatCleanText(text) {
     .replace(/\r?\n/g, "<br>");
 }
 
-// याददाश्त (Memory) फ़ंक्शंस
 function getMemories() {
   try {
     const arr = JSON.parse(localStorage.getItem(MEMORY_KEY) || "[]");
@@ -62,7 +61,7 @@ function updateMemoryBar() {
     return;
   }
   memoryStatusEl.style.display = "block";
-  memoryStatusEl.textContent = `याद की गई बातें (${mems.length}): ${mems.join(" • ")}`;
+  memoryStatusEl.textContent = "याद की गई बातें (" + mems.length + "): " + mems.join(" • ");
 }
 
 function addMemoryNote(note) {
@@ -78,36 +77,32 @@ function addMemoryNote(note) {
 
 function autoDetectMemory(text) {
   const trimmed = String(text || "").trim();
-  const patterns = [
-    /^मेरा नाम\s+(.+)$/i,
-    /^mera naam\s+(.+)$/i,
-    /^मुझे\s+(.+)\s+पसंद है$/i,
-    /^mujhe\s+(.+)\s+pasand hai$/i,
-    /^याद रखो[:\s]+(.+)$/i,
-    /^yaad rakho[:\s]+(.+)$/i
-  ];
-  for (const re of patterns) {
-    const m = trimmed.match(re);
-    if (m && m[1]) {
-      addMemoryNote(trimmed);
-      break;
-    }
+  const lower = trimmed.toLowerCase();
+  if (
+    trimmed.includes("मेरा नाम") ||
+    lower.includes("mera naam") ||
+    trimmed.includes("पसंद है") ||
+    lower.includes("pasand hai") ||
+    trimmed.includes("याद रखो") ||
+    lower.includes("yaad rakho")
+  ) {
+    addMemoryNote(trimmed);
   }
 }
 
 if (saveMemBtn) {
   saveMemBtn.addEventListener("click", () => {
-    const current = inputEl.value.trim();
+    const current = inputEl ? inputEl.value.trim() : "";
     if (current) {
       addMemoryNote(current);
       inputEl.value = "";
-      appendMessage("bot", `याद रख लिया गया: "${current}"`, false);
+      appendMessage("bot", 'याद रख लिया गया: "' + current + '"', false);
       return;
     }
     const typed = prompt("आप क्या याद रखना चाहते हैं? (जैसे: मेरा नाम चंदन है)");
     if (typed && typed.trim()) {
       addMemoryNote(typed.trim());
-      appendMessage("bot", `याद रख लिया गया: "${typed.trim()}"`, false);
+      appendMessage("bot", 'याद रख लिया गया: "' + typed.trim() + '"', false);
     }
   });
 }
@@ -120,7 +115,6 @@ if (clearMemBtn) {
   });
 }
 
-// बोलकर सुनाने के फ़ंक्शंस
 function stopSpeaking() {
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
@@ -172,8 +166,9 @@ function saveHistoryItem(role, text) {
 }
 
 function appendMessage(role, text, shouldSave = true) {
+  if (!chatEl) return null;
   const bubble = document.createElement("div");
-  bubble.className = `bubble ${role}`;
+  bubble.className = "bubble " + role;
 
   const contentDiv = document.createElement("div");
   contentDiv.innerHTML = formatCleanText(text);
@@ -224,6 +219,7 @@ function appendMessage(role, text, shouldSave = true) {
 }
 
 function renderSavedHistory() {
+  if (!chatEl) return;
   try {
     const list = JSON.parse(localStorage.getItem(CHAT_HISTORY_KEY) || "[]");
     if (list.length > 0) {
@@ -239,7 +235,9 @@ if (clearChatBtn) {
   clearChatBtn.addEventListener("click", () => {
     stopSpeaking();
     localStorage.removeItem(CHAT_HISTORY_KEY);
-    chatEl.innerHTML = '<div class="bubble bot">नमस्ते! आज मैं आपकी क्या मदद करूँ?</div>';
+    if (chatEl) {
+      chatEl.innerHTML = '<div class="bubble bot">नमस्ते! आज मैं आपकी क्या मदद करूँ?</div>';
+    }
   });
 }
 
@@ -250,14 +248,13 @@ if (stopSpeakBtn) {
 for (const btn of quickBtns) {
   btn.addEventListener("click", () => {
     const q = btn.getAttribute("data-q") || "";
-    if (q) {
+    if (q && inputEl) {
       inputEl.value = q;
       inputEl.focus();
     }
   });
 }
 
-// बोलकर पूछने की सुविधा (Speech-to-Text)
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (micBtn && SpeechRecognition) {
   const recognition = new SpeechRecognition();
@@ -283,8 +280,10 @@ if (micBtn && SpeechRecognition) {
   };
 
   recognition.onresult = (event) => {
-    const transcript = event.results?.[0]?.[0]?.transcript || "";
-    if (transcript) {
+    const transcript = event.results && event.results[0] && event.results[0][0]
+      ? event.results[0][0].transcript
+      : "";
+    if (transcript && inputEl) {
       inputEl.value = transcript;
       inputEl.focus();
     }
@@ -302,7 +301,6 @@ if (micBtn && SpeechRecognition) {
   micBtn.style.display = "none";
 }
 
-// पुराने Service Workers साफ़ करें
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.getRegistrations().then((regs) => {
     for (const reg of regs) {
@@ -311,7 +309,6 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// PWA इंस्टॉल बटन
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -329,54 +326,60 @@ if (installBtn) {
   });
 }
 
-formEl.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const question = inputEl.value.trim();
-  if (!question) return;
+if (formEl) {
+  formEl.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const question = inputEl ? inputEl.value.trim() : "";
+    if (!question) return;
 
-  autoDetectMemory(question);
-  appendMessage("user", question, true);
-  inputEl.value = "";
-  inputEl.disabled = true;
-  submitBtn.disabled = true;
-
-  const loadingBubble = appendMessage("bot", "सोच रहा हूँ...", false);
-
-  const mems = getMemories();
-  const payloadQuestion = mems.length > 0
-    ? `[याद रखी गई जानकारी: ${mems.join(" | ")}]\nसवाल: ${question}`
-    : question;
-
-  try {
-    const res = await fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: payloadQuestion, sessionId })
-    });
-
-    const data = await res.json().catch(() => ({}));
-    loadingBubble.remove();
-
-    if (!res.ok) {
-      const detail = data.error || data.message || `HTTP ${res.status}`;
-      const friendlyQuota = String(detail).includes("429") || String(detail).toLowerCase().includes("quota")
-        ? "आज की मुफ्त दैनिक सीमा पूरी हो गई है। रीसेट होने के बाद कोशिश करें।"
-        : "अभी AI से संपर्क नहीं हो पा रहा है।";
-      appendMessage("bot", `माफ कीजिए, ${friendlyQuota} (${detail})`, false);
-    } else {
-      const reply = data.answer || data.reply || data.response || "जवाब प्राप्त हुआ।";
-      appendMessage("bot", reply, true);
+    autoDetectMemory(question);
+    appendMessage("user", question, true);
+    if (inputEl) {
+      inputEl.value = "";
+      inputEl.disabled = true;
     }
-  } catch (err) {
-    loadingBubble.remove();
-    appendMessage("bot", `माफ कीजिए, नेटवर्क या सर्वर से जुड़ने में समस्या आई। (${err.message || "Error"})`, false);
-  } finally {
-    inputEl.disabled = false;
-    submitBtn.disabled = false;
-    inputEl.focus();
-  }
-});
+    if (submitBtn) submitBtn.disabled = true;
+
+    const loadingBubble = appendMessage("bot", "सोच रहा हूँ...", false);
+
+    const mems = getMemories();
+    const payloadQuestion = mems.length > 0
+      ? "[याद रखी गई जानकारी: " + mems.join(" | ") + "]\nसवाल: " + question
+      : question;
+
+    try {
+      const res = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: payloadQuestion, sessionId })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (loadingBubble) loadingBubble.remove();
+
+      if (!res.ok) {
+        const detail = data.error || data.message || ("HTTP " + res.status);
+        const friendlyQuota = String(detail).includes("429") || String(detail).toLowerCase().includes("quota")
+          ? "आज की मुफ्त दैनिक सीमा पूरी हो गई है। रीसेट होने के बाद कोशिश करें।"
+          : "अभी AI से संपर्क नहीं हो पा रहा है।";
+        appendMessage("bot", "माफ कीजिए, " + friendlyQuota + " (" + detail + ")", false);
+      } else {
+        const reply = data.answer || data.reply || data.response || "जवाब प्राप्त हुआ।";
+        appendMessage("bot", reply, true);
+      }
+    } catch (err) {
+      if (loadingBubble) loadingBubble.remove();
+      appendMessage("bot", "माफ कीजिए, नेटवर्क या सर्वर से जुड़ने में समस्या आई। (" + (err.message || "Error") + ")", false);
+    } finally {
+      if (inputEl) {
+        inputEl.disabled = false;
+        inputEl.focus();
+      }
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}
 
 updateMemoryBar();
 renderSavedHistory();
-  
+                          
