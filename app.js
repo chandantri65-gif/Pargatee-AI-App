@@ -59,8 +59,7 @@ form.addEventListener('submit', async (event) => {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'X-Client-App': 'Pargatee-AI-Web'
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
         message: question,
