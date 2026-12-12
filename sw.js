@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "pargatee-ai-v3";
+const CACHE_NAME = "pargatee-ai-v4";
 
 const APP_FILES = [
   "./",
