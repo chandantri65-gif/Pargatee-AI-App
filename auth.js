@@ -47,7 +47,6 @@ loginBtn?.addEventListener("click", async () => {
       await signInWithRedirect(auth, provider);
       return;
     }
-
     showMessage("लॉगिन नहीं हुआ: " + error.message);
   } finally {
     loginBtn.disabled = false;
@@ -81,12 +80,36 @@ onAuthStateChanged(auth, user => {
   }
 });
 
+const originalFetch = window.fetch.bind(window);
+
+window.fetch = async (resource, options = {}) => {
+  const url = typeof resource === "string"
+    ? resource
+    : resource.url;
+
+  if (url.startsWith("https://pargatee-ai-api.chandantri65.workers.dev")) {
+    const user = auth.currentUser;
+
+    if (!user) {
+      throw new Error("पहले Google से लॉगिन करें।");
+    }
+
+    const token = await user.getIdToken();
+    const headers = new Headers(options.headers || {});
+
+    headers.set("Authorization", "Bearer " + token);
+
+    options = { ...options, headers };
+  }
+
+  return originalFetch(resource, options);
+};
+
 window.PargateeAuth = {
   auth,
-
   async getIdToken() {
     const user = auth.currentUser;
     if (!user) throw new Error("पहले Google से लॉगिन करें।");
-    return await user.getIdToken();
+    return user.getIdToken();
   }
 };
