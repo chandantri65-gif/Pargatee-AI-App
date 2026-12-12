@@ -40,8 +40,10 @@ loginBtn?.addEventListener("click", async () => {
   try {
     await signInWithPopup(auth, provider);
   } catch (error) {
-    if (error.code === "auth/popup-blocked" ||
-        error.code === "auth/operation-not-supported-in-this-environment") {
+    if (
+      error.code === "auth/popup-blocked" ||
+      error.code === "auth/operation-not-supported-in-this-environment"
+    ) {
       await signInWithRedirect(auth, provider);
       return;
     }
@@ -79,4 +81,12 @@ onAuthStateChanged(auth, user => {
   }
 });
 
-window.PargateeAuth = { auth };
+window.PargateeAuth = {
+  auth,
+
+  async getIdToken() {
+    const user = auth.currentUser;
+    if (!user) throw new Error("पहले Google से लॉगिन करें।");
+    return await user.getIdToken();
+  }
+};
