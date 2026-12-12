@@ -1,12 +1,21 @@
-const WORKER_URL = "https://pargatee-ai-api.chandantri65.workers.dev";
+
+const WORKER_URL =
+  "https://pargatee-ai-api.chandantri65.workers.dev";
+
 const SESSION_KEY = "pargatee_ai_session_v1";
 const CHAT_HISTORY_KEY = "pargatee_ai_chat_v1";
 const MEMORY_KEY = "pargatee_ai_memory_v1";
 
+const REQUEST_TIMEOUT = 28000;
+
 const chatEl = document.getElementById("chat");
 const formEl = document.getElementById("chatForm");
 const inputEl = document.getElementById("question");
-const submitBtn = formEl ? formEl.querySelector('button[type="submit"]') : null;
+
+const submitBtn = formEl?.querySelector(
+  'button[type="submit"]'
+);
+
 const micBtn = document.getElementById("micBtn");
 const clearChatBtn = document.getElementById("clearChatBtn");
 const saveMemBtn = document.getElementById("saveMemBtn");
@@ -14,19 +23,91 @@ const clearMemBtn = document.getElementById("clearMemBtn");
 const memoryStatusEl = document.getElementById("memoryStatus");
 const stopSpeakBtn = document.getElementById("stopSpeakBtn");
 const installBtn = document.getElementById("installBtn");
+
 const quickBtns = document.querySelectorAll(".quick-btn");
 
-function getSessionId() {
-  let id = localStorage.getItem(SESSION_KEY);
-  if (!id) {
-    id = "sess_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
-    localStorage.setItem(SESSION_KEY, id);
+const WELCOME =
+  "नमस्ते! आज मैं आपकी क्या मदद करूँ?";
+
+let isSending = false;
+let deferredPrompt = null;
+
+// सुरक्षित Storage
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
   }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function storageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
+// Session ID
+function getSessionId() {
+  let id = storageGet(SESSION_KEY);
+
+  if (!id || !/^[a-zA-Z0-9_-]{12,100}$/.test(id)) {
+    id =
+      "sess_" +
+      Date.now() +
+      "_" +
+      Math.random().toString(36).slice(2, 12);
+
+    storageSet(SESSION_KEY, id);
+  }
+
   return id;
 }
 
 const sessionId = getSessionId();
 
+// चैट हिस्ट्री
+function getHistory() {
+  try {
+    const data = JSON.parse(
+      storageGet(CHAT_HISTORY_KEY) || "[]"
+    );
+
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(list) {
+  storageSet(
+    CHAT_HISTORY_KEY,
+    JSON.stringify(list.slice(-100))
+  );
+}
+
+function getMemories() {
+  try {
+    const data = JSON.parse(
+      storageGet(MEMORY_KEY) || "[]"
+    );
+
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+// सुरक्षित HTML
 function escapeHtml(text) {
   return String(text)
     .replace(/&/g, "&amp;")
@@ -35,351 +116,450 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
-function formatCleanText(text) {
-  const safe = escapeHtml(text || "");
-  return safe
+function formatText(text) {
+  return escapeHtml(text || "")
     .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*/g, "")
-    .replace(/\r?\n/g, "<br>");
+    .replace(/\n/g, "<br>");
 }
 
-function getMemories() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(MEMORY_KEY) || "[]");
-    return Array.isArray(arr) ? arr : [];
-  } catch (_) {
-    return [];
-  }
-}
-
+// याददाश्त
 function updateMemoryBar() {
   if (!memoryStatusEl) return;
-  const mems = getMemories();
-  if (mems.length === 0) {
+
+  const memories = getMemories();
+
+  if (!memories.length) {
     memoryStatusEl.style.display = "none";
-    memoryStatusEl.textContent = "";
     return;
   }
+
   memoryStatusEl.style.display = "block";
-  memoryStatusEl.textContent = "याद की गई बातें (" + mems.length + "): " + mems.join(" • ");
+
+  memoryStatusEl.textContent =
+    "याद की गई बातें: " + memories.join(" • ");
 }
 
-function addMemoryNote(note) {
+function addMemory(note) {
   const clean = String(note || "").trim();
+
   if (!clean) return;
-  const mems = getMemories();
-  if (!mems.includes(clean)) {
-    mems.push(clean);
-    localStorage.setItem(MEMORY_KEY, JSON.stringify(mems.slice(-10)));
+
+  const memories = getMemories();
+
+  if (!memories.includes(clean)) {
+    memories.push(clean);
+
+    storageSet(
+      MEMORY_KEY,
+      JSON.stringify(memories.slice(-10))
+    );
+
     updateMemoryBar();
   }
 }
 
 function autoDetectMemory(text) {
-  const trimmed = String(text || "").trim();
-  const lower = trimmed.toLowerCase();
+  const value = String(text || "").trim();
+  const lower = value.toLowerCase();
+
   if (
-    trimmed.includes("मेरा नाम") ||
+    value.includes("मेरा नाम") ||
     lower.includes("mera naam") ||
-    trimmed.includes("पसंद है") ||
-    lower.includes("pasand hai") ||
-    trimmed.includes("याद रखो") ||
-    lower.includes("yaad rakho")
+    value.includes("याद रखो") ||
+    lower.includes("yaad rakho") ||
+    value.includes("पसंद है") ||
+    lower.includes("pasand hai")
   ) {
-    addMemoryNote(trimmed);
+    addMemory(value);
   }
 }
 
-if (saveMemBtn) {
-  saveMemBtn.addEventListener("click", () => {
-    const current = inputEl ? inputEl.value.trim() : "";
-    if (current) {
-      addMemoryNote(current);
-      inputEl.value = "";
-      appendMessage("bot", 'याद रख लिया गया: "' + current + '"', false);
-      return;
-    }
-    const typed = prompt("आप क्या याद रखना चाहते हैं? (जैसे: मेरा नाम चंदन है)");
-    if (typed && typed.trim()) {
-      addMemoryNote(typed.trim());
-      appendMessage("bot", 'याद रख लिया गया: "' + typed.trim() + '"', false);
-    }
-  });
-}
-
-if (clearMemBtn) {
-  clearMemBtn.addEventListener("click", () => {
-    localStorage.removeItem(MEMORY_KEY);
-    updateMemoryBar();
-    appendMessage("bot", "सेव की गई सभी यादें मिटा दी गई हैं।", false);
-  });
-}
-
-function stopSpeaking() {
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
-  if (stopSpeakBtn) {
-    stopSpeakBtn.style.display = "none";
-  }
-}
-
-function speakText(plainText) {
-  if (!("speechSynthesis" in window)) {
-    alert("इस ब्राउज़र में बोलकर सुनाने की सुविधा उपलब्ध नहीं है।");
-    return;
-  }
-  stopSpeaking();
-  const clean = String(plainText || "").replace(/[*#]+/g, "").trim();
-  if (!clean) return;
-
-  const utterance = new SpeechSynthesisUtterance(clean);
-  utterance.lang = "hi-IN";
-  utterance.rate = 1;
-  utterance.onstart = () => {
-    if (stopSpeakBtn) stopSpeakBtn.style.display = "inline-block";
-  };
-  utterance.onend = stopSpeaking;
-  utterance.onerror = stopSpeaking;
-
-  window.speechSynthesis.speak(utterance);
-}
-
-function copyText(plainText, btn) {
-  const clean = String(plainText || "").trim();
-  if (!clean) return;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(clean).then(() => {
-      const old = btn.textContent;
-      btn.textContent = "✅ कॉपी";
-      setTimeout(() => { btn.textContent = old; }, 1200);
-    }).catch(() => {});
-  }
-}
-
-function saveHistoryItem(role, text) {
-  try {
-    const list = JSON.parse(localStorage.getItem(CHAT_HISTORY_KEY) || "[]");
-    list.push({ role, text });
-    localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(list.slice(-30)));
-  } catch (_) {}
-}
-
-function appendMessage(role, text, shouldSave = true) {
+// संदेश दिखाना
+function appendMessage(role, text, save = true) {
   if (!chatEl) return null;
+
   const bubble = document.createElement("div");
   bubble.className = "bubble " + role;
 
-  const contentDiv = document.createElement("div");
-  contentDiv.innerHTML = formatCleanText(text);
-  bubble.appendChild(contentDiv);
+  const content = document.createElement("div");
+  content.innerHTML = formatText(text);
+
+  bubble.appendChild(content);
 
   if (role === "bot") {
-    const actionsRow = document.createElement("div");
-    actionsRow.style.display = "flex";
-    actionsRow.style.gap = "6px";
-    actionsRow.style.marginTop = "6px";
+    const actions = document.createElement("div");
+
+    actions.style.display = "flex";
+    actions.style.gap = "6px";
+    actions.style.marginTop = "8px";
 
     const speakBtn = document.createElement("button");
     speakBtn.type = "button";
     speakBtn.textContent = "🔊 सुनें";
-    speakBtn.style.padding = "4px 8px";
-    speakBtn.style.fontSize = "12px";
-    speakBtn.style.borderRadius = "6px";
-    speakBtn.style.border = "1px solid #cbd5e1";
-    speakBtn.style.background = "#ffffff";
-    speakBtn.style.color = "#0f3d73";
-    speakBtn.style.cursor = "pointer";
-    speakBtn.addEventListener("click", () => speakText(text));
+
+    speakBtn.addEventListener("click", () => {
+      speakText(text);
+    });
 
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.textContent = "📋 कॉपी";
-    copyBtn.style.padding = "4px 8px";
-    copyBtn.style.fontSize = "12px";
-    copyBtn.style.borderRadius = "6px";
-    copyBtn.style.border = "1px solid #cbd5e1";
-    copyBtn.style.background = "#ffffff";
-    copyBtn.style.color = "#0f3d73";
-    copyBtn.style.cursor = "pointer";
-    copyBtn.addEventListener("click", () => copyText(text, copyBtn));
 
-    actionsRow.appendChild(speakBtn);
-    actionsRow.appendChild(copyBtn);
-    bubble.appendChild(actionsRow);
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = "✅ कॉपी";
+      } catch {
+        copyBtn.textContent = "कॉपी नहीं हुआ";
+      }
+    });
+
+    actions.append(speakBtn, copyBtn);
+    bubble.appendChild(actions);
   }
 
   chatEl.appendChild(bubble);
   chatEl.scrollTop = chatEl.scrollHeight;
 
-  if (shouldSave) {
-    saveHistoryItem(role, text);
+  if (save) {
+    const history = getHistory();
+
+    history.push({ role, text });
+
+    saveHistory(history);
   }
+
   return bubble;
 }
 
-function renderSavedHistory() {
+// पुरानी चैट दिखाना
+function renderHistory() {
   if (!chatEl) return;
-  try {
-    const list = JSON.parse(localStorage.getItem(CHAT_HISTORY_KEY) || "[]");
-    if (list.length > 0) {
-      chatEl.innerHTML = "";
-      for (const item of list) {
-        appendMessage(item.role, item.text, false);
-      }
-    }
-  } catch (_) {}
-}
 
-if (clearChatBtn) {
-  clearChatBtn.addEventListener("click", () => {
-    stopSpeaking();
-    localStorage.removeItem(CHAT_HISTORY_KEY);
-    if (chatEl) {
-      chatEl.innerHTML = '<div class="bubble bot">नमस्ते! आज मैं आपकी क्या मदद करूँ?</div>';
+  const history = getHistory();
+
+  chatEl.innerHTML = "";
+
+  if (!history.length) {
+    appendMessage("bot", WELCOME, false);
+    return;
+  }
+
+  history.forEach(item => {
+    if (
+      item &&
+      (item.role === "user" || item.role === "bot") &&
+      typeof item.text === "string"
+    ) {
+      appendMessage(item.role, item.text, false);
     }
   });
 }
 
-if (stopSpeakBtn) {
-  stopSpeakBtn.addEventListener("click", stopSpeaking);
+// बोलकर सुनाना
+function stopSpeaking() {
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  if (stopSpeakBtn) {
+    stopSpeakBtn.style.display = "none";
+  }
 }
 
-for (const btn of quickBtns) {
-  btn.addEventListener("click", () => {
-    const q = btn.getAttribute("data-q") || "";
-    if (q && inputEl) {
-      inputEl.value = q;
+function speakText(text) {
+  if (!("speechSynthesis" in window)) {
+    alert("इस ब्राउज़र में आवाज की सुविधा उपलब्ध नहीं है।");
+    return;
+  }
+
+  stopSpeaking();
+
+  const speech = new SpeechSynthesisUtterance(
+    String(text).replace(/[*#]+/g, "")
+  );
+
+  speech.lang = "hi-IN";
+
+  speech.onstart = () => {
+    if (stopSpeakBtn) {
+      stopSpeakBtn.style.display = "inline-block";
+    }
+  };
+
+  speech.onend = stopSpeaking;
+  speech.onerror = stopSpeaking;
+
+  window.speechSynthesis.speak(speech);
+}
+
+stopSpeakBtn?.addEventListener("click", stopSpeaking);
+
+// याद रखें
+saveMemBtn?.addEventListener("click", () => {
+  const current = inputEl?.value.trim() || "";
+
+  const value = current ||
+    prompt("आप क्या याद रखना चाहते हैं?");
+
+  if (!value?.trim()) return;
+
+  addMemory(value.trim());
+
+  if (inputEl && current) {
+    inputEl.value = "";
+  }
+
+  appendMessage(
+    "bot",
+    "याद रख लिया गया: " + value.trim()
+  );
+});
+
+// याददाश्त मिटाएँ
+clearMemBtn?.addEventListener("click", () => {
+  if (!confirm("क्या आप सभी सेव की गई यादें मिटाना चाहते हैं?")) {
+    return;
+  }
+
+  storageRemove(MEMORY_KEY);
+  updateMemoryBar();
+
+  appendMessage(
+    "bot",
+    "सेव की गई यादें मिटा दी गई हैं।"
+  );
+});
+
+// चैट मिटाएँ
+clearChatBtn?.addEventListener("click", async () => {
+  if (!confirm("क्या आप इस ब्राउज़र की पूरी बातचीत मिटाना चाहते हैं?")) {
+    return;
+  }
+
+  stopSpeaking();
+
+  storageRemove(CHAT_HISTORY_KEY);
+
+  renderHistory();
+
+  try {
+    await fetch(
+      WORKER_URL + "/memory?sessionId=" +
+      encodeURIComponent(sessionId),
+      { method: "DELETE", cache: "no-store" }
+    );
+  } catch {}
+
+});
+
+// AI से सवाल पूछना
+async function sendQuestion(question) {
+  if (isSending) return;
+
+  const text = String(
+    question || inputEl?.value || ""
+  ).trim();
+
+  if (!text) return;
+
+  if (inputEl) {
+    inputEl.value = "";
+    inputEl.disabled = true;
+  }
+
+  isSending = true;
+
+  if (submitBtn) submitBtn.disabled = true;
+
+  autoDetectMemory(text);
+
+  appendMessage("user", text);
+
+  const loading = appendMessage(
+    "bot",
+    "सोच रहा हूँ...",
+    false
+  );
+
+  const memories = getMemories();
+
+  const finalQuestion = memories.length
+    ? "[याद रखी गई जानकारी: " +
+      memories.join(" | ") +
+      "]\nसवाल: " + text
+    : text;
+
+  const controller = new AbortController();
+
+  const timer = setTimeout(
+    () => controller.abort(),
+    REQUEST_TIMEOUT
+  );
+
+  try {
+    const response = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      cache: "no-store",
+      signal: controller.signal,
+
+      body: JSON.stringify({
+        message: finalQuestion,
+        question: finalQuestion,
+        sessionId: sessionId
+      })
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    loading?.remove();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "HTTP " + response.status
+      );
+    }
+
+    const answer =
+      data.answer || data.reply || data.response;
+
+    if (!answer) {
+      throw new Error("AI से खाली जवाब मिला।");
+    }
+
+    appendMessage("bot", answer);
+
+  } catch (error) {
+    loading?.remove();
+
+    const reason =
+      error.name === "AbortError"
+        ? "जवाब आने में समय समाप्त हो गया।"
+        : error.message || "नेटवर्क समस्या";
+
+    appendMessage(
+      "bot",
+      "माफ कीजिए, अभी AI से संपर्क नहीं हो पाया। " +
+      reason,
+      false
+    );
+
+  } finally {
+    clearTimeout(timer);
+
+    isSending = false;
+
+    if (inputEl) {
+      inputEl.disabled = false;
       inputEl.focus();
     }
-  });
+
+    if (submitBtn) {
+      submitBtn.disabled = false;
+    }
+  }
 }
 
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (micBtn && SpeechRecognition) {
-  const recognition = new SpeechRecognition();
+// फॉर्म
+formEl?.addEventListener("submit", event => {
+  event.preventDefault();
+  sendQuestion();
+});
+
+// Quick Buttons
+quickBtns.forEach(button => {
+  button.addEventListener("click", () => {
+    const question = button.getAttribute("data-q");
+
+    if (question) {
+      sendQuestion(question);
+    }
+  });
+});
+
+// आवाज से सवाल
+const Recognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+if (micBtn && Recognition) {
+  const recognition = new Recognition();
+
   recognition.lang = "hi-IN";
   recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
 
-  let isListening = false;
+  let listening = false;
 
   micBtn.addEventListener("click", () => {
-    if (isListening) {
-      recognition.stop();
-      return;
-    }
     try {
-      recognition.start();
-    } catch (_) {}
+      if (listening) {
+        recognition.stop();
+      } else {
+        recognition.start();
+      }
+    } catch {}
   });
 
   recognition.onstart = () => {
-    isListening = true;
+    listening = true;
     micBtn.textContent = "🎙️...";
   };
 
-  recognition.onresult = (event) => {
-    const transcript = event.results && event.results[0] && event.results[0][0]
-      ? event.results[0][0].transcript
-      : "";
-    if (transcript && inputEl) {
-      inputEl.value = transcript;
+  recognition.onresult = event => {
+    const result =
+      event.results?.[0]?.[0]?.transcript;
+
+    if (result && inputEl) {
+      inputEl.value = result;
       inputEl.focus();
     }
   };
 
   recognition.onerror = () => {
-    appendMessage("bot", "माफ कीजिए, आवाज़ स्पष्ट नहीं मिल पाई। कृपया माइक अनुमति जाँचें या लिखकर पूछें।", false);
+    appendMessage(
+      "bot",
+      "माइक से आवाज नहीं मिली। कृपया दोबारा कोशिश करें।",
+      false
+    );
   };
 
   recognition.onend = () => {
-    isListening = false;
+    listening = false;
     micBtn.textContent = "🎤";
   };
+
 } else if (micBtn) {
   micBtn.style.display = "none";
 }
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => {
-    for (const reg of regs) {
-      reg.unregister();
-    }
-  });
-}
+// PWA Install
+window.addEventListener(
+  "beforeinstallprompt",
+  event => {
+    event.preventDefault();
 
-let deferredPrompt = null;
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  if (installBtn) installBtn.style.display = "inline-block";
+    deferredPrompt = event;
+
+    if (installBtn) {
+      installBtn.style.display = "inline-block";
+    }
+  }
+);
+
+installBtn?.addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+
+  deferredPrompt.prompt();
+
+  await deferredPrompt.userChoice;
+
+  deferredPrompt = null;
+  installBtn.style.display = "none";
 });
 
-if (installBtn) {
-  installBtn.addEventListener("click", async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    installBtn.style.display = "none";
-  });
-}
-
-if (formEl) {
-  formEl.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const question = inputEl ? inputEl.value.trim() : "";
-    if (!question) return;
-
-    autoDetectMemory(question);
-    appendMessage("user", question, true);
-    if (inputEl) {
-      inputEl.value = "";
-      inputEl.disabled = true;
-    }
-    if (submitBtn) submitBtn.disabled = true;
-
-    const loadingBubble = appendMessage("bot", "सोच रहा हूँ...", false);
-
-    const mems = getMemories();
-    const payloadQuestion = mems.length > 0
-      ? "[याद रखी गई जानकारी: " + mems.join(" | ") + "]\nसवाल: " + question
-      : question;
-
-    try {
-      const res = await fetch(WORKER_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: payloadQuestion, sessionId })
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (loadingBubble) loadingBubble.remove();
-
-      if (!res.ok) {
-        const detail = data.error || data.message || ("HTTP " + res.status);
-        const friendlyQuota = String(detail).includes("429") || String(detail).toLowerCase().includes("quota")
-          ? "आज की मुफ्त दैनिक सीमा पूरी हो गई है। रीसेट होने के बाद कोशिश करें।"
-          : "अभी AI से संपर्क नहीं हो पा रहा है।";
-        appendMessage("bot", "माफ कीजिए, " + friendlyQuota + " (" + detail + ")", false);
-      } else {
-        const reply = data.answer || data.reply || data.response || "जवाब प्राप्त हुआ।";
-        appendMessage("bot", reply, true);
-      }
-    } catch (err) {
-      if (loadingBubble) loadingBubble.remove();
-      appendMessage("bot", "माफ कीजिए, नेटवर्क या सर्वर से जुड़ने में समस्या आई। (" + (err.message || "Error") + ")", false);
-    } finally {
-      if (inputEl) {
-        inputEl.disabled = false;
-        inputEl.focus();
-      }
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  });
-}
-
+// शुरुआत
+renderHistory();
 updateMemoryBar();
-renderSavedHistory();
-                          
