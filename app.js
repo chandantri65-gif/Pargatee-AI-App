@@ -37,6 +37,24 @@ let deferredPrompt = null;
 let sessionId = "";
 let currentChatId = "";
 
+/* Google Login के साथ सुरक्षित अनुरोध */
+
+async function authenticatedFetch(url, options = {}) {
+  if (!window.PargateeAuth) {
+    throw new Error("Google लॉगिन अभी तैयार नहीं हुआ। पेज Refresh करें।");
+  }
+
+  const token = await window.PargateeAuth.getIdToken();
+  const headers = new Headers(options.headers || {});
+
+  headers.set("Authorization", "Bearer " + token);
+
+  return fetch(url, {
+    ...options,
+    headers
+  });
+}
+
 /* Storage */
 
 function getItem(key, fallback = null) {
@@ -227,14 +245,18 @@ async function openChat(id) {
   renderChatList();
   closeSidebar();
 
-  // D1 से पुरानी बातचीत लाने की कोशिश
   try {
-    const response = await fetch(
+    const response = await authenticatedFetch(
       WORKER_URL + "/history?sessionId=" + encodeURIComponent(sessionId),
       { cache: "no-store" }
     );
 
-    if (!response.ok) return;
+    if (!response.ok) {
+      if (response.status === 401) {
+        showNotice("Google लॉगिन की पुष्टि नहीं हुई। दोबारा लॉगिन करें।");
+      }
+      return;
+    }
 
     const data = await response.json();
     if (!Array.isArray(data.messages)) return;
@@ -256,8 +278,8 @@ async function openChat(id) {
         renderHistory();
       }
     }
-  } catch {
-    // स्थानीय चैट उपलब्ध रहेगी
+  } catch (error) {
+    showNotice(error.message || "पुरानी बातचीत नहीं खुल पाई।");
   }
 }
 
@@ -528,10 +550,14 @@ clearChatBtn?.addEventListener("click", async () => {
   renderChatList();
 
   try {
-    await fetch(
+    const response = await authenticatedFetch(
       WORKER_URL + "/memory?sessionId=" + encodeURIComponent(id),
       { method: "DELETE", cache: "no-store" }
     );
+
+    if (!response.ok) {
+      showNotice("सर्वर की बातचीत मिटाने की पुष्टि नहीं हुई।");
+    }
   } catch {
     showNotice("स्थानीय चैट मिट गई, लेकिन सर्वर की चैट की पुष्टि नहीं हो सकी।");
   }
@@ -571,7 +597,7 @@ async function sendQuestion(question) {
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
   try {
-    const response = await fetch(WORKER_URL, {
+    const response = await authenticatedFetch(WORKER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
@@ -776,5 +802,4 @@ updateMemoryBar();
 
 if (activeChat) {
   openChat(activeChat.id);
-  }
-      
+                }
