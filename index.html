@@ -5,16 +5,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123c72">
+
   <title>Pargatee AI</title>
 
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
 </head>
+
 <body>
 
   <div id="sidebarOverlay" class="sidebar-overlay"></div>
 
   <aside id="sidebar" class="sidebar">
+
     <div class="sidebar-top">
       <div class="sidebar-brand">
         <div class="brand-mark">P</div>
@@ -23,6 +27,7 @@
           <small>आपका अपना हिंदी AI</small>
         </div>
       </div>
+
       <button id="closeSidebar" class="icon-btn" aria-label="मेन्यू बंद करें">✕</button>
     </div>
 
@@ -53,6 +58,7 @@
     </button>
 
     <div class="sidebar-section-title">हाल की चैट</div>
+
     <div id="chatList" class="chat-list"></div>
 
     <div class="sidebar-bottom">
@@ -65,11 +71,13 @@
         <span class="profile-arrow">›</span>
       </button>
     </div>
+
   </aside>
 
   <div class="app-shell">
 
     <header class="app-header">
+
       <button id="menuBtn" class="icon-btn" aria-label="मेन्यू खोलें">☰</button>
 
       <div class="header-brand">
@@ -83,15 +91,18 @@
       <button id="installBtn" class="install-btn" style="display:none">
         इंस्टॉल
       </button>
+
     </header>
 
     <main>
+
       <section class="welcome">
         <h2>नमस्ते! 👋</h2>
         <p>मैं Pargatee AI हूँ। आप मुझसे कोई सवाल पूछ सकते हैं।</p>
       </section>
 
       <div class="quick-actions">
+
         <button type="button" class="quick-btn"
           data-q="आज का एक प्रेरक विचार हिंदी में बताइए।">
           💡 आज का विचार
@@ -106,27 +117,43 @@
           data-q="मुझे हिंदी में 3 उपयोगी सवाल सुझाएँ।">
           ✨ सवाल सुझाव
         </button>
+
       </div>
 
       <div class="toolbar">
+
         <button id="stopSpeakBtn" type="button" style="display:none">
           ⏹️ बोलना रोकें
         </button>
-        <button id="saveMemBtn" type="button">💾 याद रखें</button>
-        <button id="clearMemBtn" type="button">🧠 याददाश्त मिटाएँ</button>
-        <button id="clearChatBtn" type="button">🗑️ चैट मिटाएँ</button>
+
+        <button id="saveMemBtn" type="button">
+          💾 याद रखें
+        </button>
+
+        <button id="clearMemBtn" type="button">
+          🧠 याददाश्त मिटाएँ
+        </button>
+
+        <button id="clearChatBtn" type="button">
+          🗑️ चैट मिटाएँ
+        </button>
+
       </div>
 
       <div id="memoryStatus" class="memory-status" style="display:none"></div>
+
       <div id="notice" class="notice" role="status"></div>
 
       <section id="chat" class="chat" aria-live="polite">
+
         <div class="bubble bot">
           नमस्ते! आज मैं आपकी क्या मदद करूँ?
         </div>
+
       </section>
 
       <form id="chatForm" class="chat-form">
+
         <input
           id="question"
           type="text"
@@ -135,18 +162,45 @@
           required
         >
 
-        <button id="micBtn" type="button" title="बोलकर पूछें">🎤</button>
-        <button id="sendBtn" type="submit">भेजें</button>
+        <button id="micBtn" type="button" title="बोलकर पूछें">
+          🎤
+        </button>
+
+        <button id="sendBtn" type="submit">
+          भेजें
+        </button>
+
       </form>
 
       <p class="note">
         Pargatee AI — आपका अपना हिंदी AI सहायक
       </p>
+
     </main>
 
-    <footer>© Pargatee AI</footer>
+    <footer>
+      © Pargatee AI
+    </footer>
+
   </div>
 
-  <script src="app.js"></script>
+  <!-- मुख्य JavaScript -->
+  <script src="./app.js"></script>
+
+  <!-- PWA Service Worker -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js")
+          .then(() => {
+            console.log("Pargatee AI Service Worker चालू है");
+          })
+          .catch(error => {
+            console.error("Service Worker Error:", error);
+          });
+      });
+    }
+  </script>
+
 </body>
 </html>
