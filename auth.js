@@ -5,6 +5,8 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
@@ -22,19 +24,59 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 
-window.PargateeAuth = {
-  auth,
+const loginBtn = document.getElementById("loginBtn");
+const logoutBtn = document.getElementById("logoutBtn");
+const userInfo = document.getElementById("userInfo");
+const notice = document.getElementById("notice");
 
-  async login() {
-    const result = await signInWithPopup(auth, provider);
-    return result.user;
-  },
+function showMessage(message) {
+  if (notice) notice.textContent = message;
+}
 
-  async logout() {
-    await signOut(auth);
-  },
+loginBtn?.addEventListener("click", async () => {
+  loginBtn.disabled = true;
+  showMessage("Google लॉगिन खुल रहा है...");
 
-  onChange(callback) {
-    return onAuthStateChanged(auth, callback);
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (error) {
+    if (error.code === "auth/popup-blocked" ||
+        error.code === "auth/operation-not-supported-in-this-environment") {
+      await signInWithRedirect(auth, provider);
+      return;
+    }
+
+    showMessage("लॉगिन नहीं हुआ: " + error.message);
+  } finally {
+    loginBtn.disabled = false;
   }
-};
+});
+
+logoutBtn?.addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+    showMessage("आप लॉगआउट हो गए हैं।");
+  } catch (error) {
+    showMessage("लॉगआउट नहीं हुआ: " + error.message);
+  }
+});
+
+getRedirectResult(auth).catch(error => {
+  showMessage("लॉगिन में समस्या: " + error.message);
+});
+
+onAuthStateChanged(auth, user => {
+  if (user) {
+    loginBtn.style.display = "none";
+    logoutBtn.style.display = "inline-block";
+    userInfo.style.display = "inline-block";
+    userInfo.textContent = user.displayName || user.email;
+    showMessage("Google लॉगिन सफल हुआ!");
+  } else {
+    loginBtn.style.display = "inline-block";
+    logoutBtn.style.display = "none";
+    userInfo.style.display = "none";
+  }
+});
+
+window.PargateeAuth = { auth };
