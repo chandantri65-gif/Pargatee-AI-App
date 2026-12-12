@@ -1,11 +1,22 @@
+
 {
-  "name": "Pargatee AI",
+  "name": "Pargatee AI - आपका हिंदी AI सहायक",
   "short_name": "Pargatee AI",
-  "description": "आपका अपना हिंदी AI सहायक",
+  "description": "Pargatee Team का हिंदी AI सहायक",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f3f6fb",
   "theme_color": "#123c72",
   "lang": "hi",
-  "icons": []
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
